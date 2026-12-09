@@ -1,0 +1,495 @@
+{
+  "properties": {
+    "description": "FHIR R4 -> lh_fhir RAW/BRONZE/SILVER (notebooks) -> wh_fhir_edw GOLD (p_Merge_ procs). Order: Patient -> Encounter -> Observation -> Condition.",
+    "activities": [
+      {
+        "name": "LOG_PIPELINE_STARTED",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "storedProcedureName": "[CONTROL].[p_Log_PIPELINE_RUN]",
+          "storedProcedureParameters": {
+            "PIPELINE_RUN_ID": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "PIPELINE_NAME": {
+              "value": {
+                "value": "@pipeline().Pipeline",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "STATUS": {
+              "value": "STARTED",
+              "type": "String"
+            },
+            "MESSAGE": {
+              "value": {
+                "value": "@null",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "wh_fhir_edw",
+          "properties": {
+            "annotations": [],
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "endpoint": "<<WAREHOUSE_SQL_ENDPOINT>>",
+              "artifactId": "<<WAREHOUSE_ID>>",
+              "workspaceId": "<<WORKSPACE_ID>>"
+            }
+          }
+        }
+      },
+      {
+        "name": "FE_RESOURCES_IN_ORDER",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "LOG_PIPELINE_STARTED",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "description": "Sequential: Patient -> Encounter -> Observation -> Condition (order from RESOURCE_LIST)",
+        "typeProperties": {
+          "isSequential": true,
+          "items": {
+            "value": "@pipeline().parameters.RESOURCE_LIST",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "name": "NB_INGEST_API_RAW_BRONZE",
+              "type": "TridentNotebook",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.02:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 120,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "typeProperties": {
+                "notebookId": "<<NB_FHIR_01_INGEST_RAW_BRONZE_ID>>",
+                "workspaceId": "<<WORKSPACE_ID>>",
+                "parameters": {
+                  "RESOURCE_NAME": {
+                    "value": {
+                      "value": "@item()",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "PIPELINE_RUN_ID": {
+                    "value": {
+                      "value": "@pipeline().RunId",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "LOOKBACK_DAYS_OVERRIDE": {
+                    "value": {
+                      "value": "@string(pipeline().parameters.LOOKBACK_DAYS_OVERRIDE)",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  }
+                },
+                "sessionTag": "fhir_medallion"
+              }
+            },
+            {
+              "name": "NB_BRONZE_TO_SILVER",
+              "type": "TridentNotebook",
+              "dependsOn": [
+                {
+                  "activity": "NB_INGEST_API_RAW_BRONZE",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.02:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 120,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "typeProperties": {
+                "notebookId": "<<NB_FHIR_02_SILVER_ID>>",
+                "workspaceId": "<<WORKSPACE_ID>>",
+                "parameters": {
+                  "RESOURCE_NAME": {
+                    "value": {
+                      "value": "@item()",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "PIPELINE_RUN_ID": {
+                    "value": {
+                      "value": "@pipeline().RunId",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  }
+                },
+                "sessionTag": "fhir_medallion"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "SP_p_Merge_DIM_PATIENT",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "FE_RESOURCES_IN_ORDER",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "storedProcedureName": "[GOLD].[p_Merge_DIM_PATIENT]",
+          "storedProcedureParameters": {
+            "PIPELINE_RUN_ID": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "wh_fhir_edw",
+          "properties": {
+            "annotations": [],
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "endpoint": "<<WAREHOUSE_SQL_ENDPOINT>>",
+              "artifactId": "<<WAREHOUSE_ID>>",
+              "workspaceId": "<<WORKSPACE_ID>>"
+            }
+          }
+        }
+      },
+      {
+        "name": "SP_p_Merge_FACT_ENCOUNTER",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "SP_p_Merge_DIM_PATIENT",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "storedProcedureName": "[GOLD].[p_Merge_FACT_ENCOUNTER]",
+          "storedProcedureParameters": {
+            "PIPELINE_RUN_ID": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "wh_fhir_edw",
+          "properties": {
+            "annotations": [],
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "endpoint": "<<WAREHOUSE_SQL_ENDPOINT>>",
+              "artifactId": "<<WAREHOUSE_ID>>",
+              "workspaceId": "<<WORKSPACE_ID>>"
+            }
+          }
+        }
+      },
+      {
+        "name": "SP_p_Merge_FACT_OBSERVATION",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "SP_p_Merge_FACT_ENCOUNTER",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "storedProcedureName": "[GOLD].[p_Merge_FACT_OBSERVATION]",
+          "storedProcedureParameters": {
+            "PIPELINE_RUN_ID": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "wh_fhir_edw",
+          "properties": {
+            "annotations": [],
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "endpoint": "<<WAREHOUSE_SQL_ENDPOINT>>",
+              "artifactId": "<<WAREHOUSE_ID>>",
+              "workspaceId": "<<WORKSPACE_ID>>"
+            }
+          }
+        }
+      },
+      {
+        "name": "SP_p_Merge_FACT_CONDITION",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "SP_p_Merge_FACT_OBSERVATION",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "storedProcedureName": "[GOLD].[p_Merge_FACT_CONDITION]",
+          "storedProcedureParameters": {
+            "PIPELINE_RUN_ID": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "wh_fhir_edw",
+          "properties": {
+            "annotations": [],
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "endpoint": "<<WAREHOUSE_SQL_ENDPOINT>>",
+              "artifactId": "<<WAREHOUSE_ID>>",
+              "workspaceId": "<<WORKSPACE_ID>>"
+            }
+          }
+        }
+      },
+      {
+        "name": "LOG_PIPELINE_SUCCEEDED",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "SP_p_Merge_FACT_CONDITION",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "storedProcedureName": "[CONTROL].[p_Log_PIPELINE_RUN]",
+          "storedProcedureParameters": {
+            "PIPELINE_RUN_ID": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "PIPELINE_NAME": {
+              "value": {
+                "value": "@pipeline().Pipeline",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "STATUS": {
+              "value": "SUCCEEDED",
+              "type": "String"
+            },
+            "MESSAGE": {
+              "value": {
+                "value": "@null",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "wh_fhir_edw",
+          "properties": {
+            "annotations": [],
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "endpoint": "<<WAREHOUSE_SQL_ENDPOINT>>",
+              "artifactId": "<<WAREHOUSE_ID>>",
+              "workspaceId": "<<WORKSPACE_ID>>"
+            }
+          }
+        }
+      },
+      {
+        "name": "LOG_PIPELINE_FAILED",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "LOG_PIPELINE_SUCCEEDED",
+            "dependencyConditions": [
+              "Skipped"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "storedProcedureName": "[CONTROL].[p_Log_PIPELINE_RUN]",
+          "storedProcedureParameters": {
+            "PIPELINE_RUN_ID": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "PIPELINE_NAME": {
+              "value": {
+                "value": "@pipeline().Pipeline",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "STATUS": {
+              "value": "FAILED",
+              "type": "String"
+            },
+            "MESSAGE": {
+              "value": {
+                "value": "@concat('Run ', pipeline().RunId, ' failed - see CONTROL.FHIR_LOAD_LOG / FHIR_API_CALL_LOG')",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "wh_fhir_edw",
+          "properties": {
+            "annotations": [],
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "endpoint": "<<WAREHOUSE_SQL_ENDPOINT>>",
+              "artifactId": "<<WAREHOUSE_ID>>",
+              "workspaceId": "<<WORKSPACE_ID>>"
+            }
+          }
+        }
+      },
+      {
+        "name": "FAIL_PIPELINE",
+        "type": "Fail",
+        "dependsOn": [
+          {
+            "activity": "LOG_PIPELINE_FAILED",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "message": {
+            "value": "@concat('FHIR medallion run ', pipeline().RunId, ' failed')",
+            "type": "Expression"
+          },
+          "errorCode": "FHIR_MEDALLION_FAILED"
+        }
+      }
+    ],
+    "parameters": {
+      "RESOURCE_LIST": {
+        "type": "array",
+        "defaultValue": [
+          "Patient",
+          "Encounter",
+          "Observation",
+          "Condition"
+        ]
+      },
+      "LOOKBACK_DAYS_OVERRIDE": {
+        "type": "int",
+        "defaultValue": 0
+      }
+    },
+    "annotations": [
+      "FHIR",
+      "Medallion"
+    ]
+  }
+}

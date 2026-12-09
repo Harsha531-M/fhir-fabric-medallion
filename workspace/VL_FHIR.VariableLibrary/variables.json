@@ -1,0 +1,13 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/variableLibrary/definition/variables/1.0.0/schema.json",
+  "variables": [
+    {"name": "WORKSPACE_NAME",   "type": "String", "value": "ws_fhir_dev",                  "note": "Workspace name or GUID (used to build OneLake abfss paths)"},
+    {"name": "LAKEHOUSE_NAME",   "type": "String", "value": "lh_fhir",                      "note": "Schema-enabled lakehouse holding RAW files, CONTROL, BRONZE, SILVER"},
+    {"name": "FHIR_BASE_URL",    "type": "String", "value": "https://hapi.fhir.org/baseR4", "note": "FHIR R4 server base URL"},
+    {"name": "RESPONSE_FORMAT",  "type": "String", "value": "json",                         "note": "json | xml (XML extension)"},
+    {"name": "HTTP_TIMEOUT_SEC", "type": "Integer", "value": 60,                            "note": "Per-request timeout"},
+    {"name": "HTTP_MAX_RETRIES", "type": "Integer", "value": 5,                             "note": "Retries on 429/5xx"},
+    {"name": "HTTP_BACKOFF_SEC", "type": "Number",  "value": 2.0,                           "note": "Exponential backoff factor"},
+    {"name": "RAW_ROOT",         "type": "String", "value": "Files/RAW/FHIR",               "note": "Root folder for as-is API responses"}
+  ]
+}

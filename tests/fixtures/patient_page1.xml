@@ -1,0 +1,26 @@
+<Bundle xmlns="http://hl7.org/fhir">
+  <id value="bx1"/>
+  <type value="searchset"/>
+  <total value="1"/>
+  <link><relation value="self"/><url value="https://hapi.fhir.org/baseR4/Patient?_format=xml"/></link>
+  <link><relation value="next"/><url value="http://hapi.fhir.org/baseR4?_getpages=xyz&amp;_getpagesoffset=1"/></link>
+  <entry>
+    <fullUrl value="https://hapi.fhir.org/baseR4/Patient/p1"/>
+    <resource>
+      <Patient>
+        <id value="p1"/>
+        <meta><versionId value="1"/><lastUpdated value="2026-12-07T08:00:00.000+00:00"/></meta>
+        <text><status value="generated"/><div xmlns="http://www.w3.org/1999/xhtml"><b>Robert Smith</b></div></text>
+        <extension url="http://example.org/race"><valueString value="x"/></extension>
+        <identifier><system value="urn:mrn"/><value value="00123"/></identifier>
+        <active value="true"/>
+        <name><use value="official"/><family value="Smith"/><given value="Robert"/><given value="J"/><prefix value="Mr."/></name>
+        <telecom><system value="phone"/><value value="555-0100"/></telecom>
+        <gender value="male"/>
+        <birthDate value="1980-04-12"/>
+        <address><use value="home"/><line value="1 Main St"/><city value="boston"/><state value="ma"/><postalCode value="02110"/><country value="us"/></address>
+      </Patient>
+    </resource>
+    <search><mode value="match"/></search>
+  </entry>
+</Bundle>

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "VariableLibrary",
+    "displayName": "VL_FHIR"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "f92c3aff-3b1f-5f1a-ad5d-563b5c50f1fc"
+  }
+}

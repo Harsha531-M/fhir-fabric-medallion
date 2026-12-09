@@ -1,0 +1,9 @@
+{
+  "_comment": "Seeded into lh_fhir CONTROL.FHIR_RESOURCE_CONFIG by NB_FHIR_00_SETUP. Upload to Files/Config/. Watermarks are never reset by a re-seed.",
+  "resources": [
+    {"RESOURCE_NAME": "Patient",     "LOAD_ORDER": 1, "IS_ACTIVE": true, "PAGE_SIZE": 200, "MAX_PAGES_PER_WINDOW": 25, "LOOKBACK_DAYS": 3, "OVERLAP_MINUTES": 15, "EXTRA_SEARCH_PARAMS": null},
+    {"RESOURCE_NAME": "Encounter",   "LOAD_ORDER": 2, "IS_ACTIVE": true, "PAGE_SIZE": 200, "MAX_PAGES_PER_WINDOW": 25, "LOOKBACK_DAYS": 3, "OVERLAP_MINUTES": 15, "EXTRA_SEARCH_PARAMS": null},
+    {"RESOURCE_NAME": "Observation", "LOAD_ORDER": 3, "IS_ACTIVE": true, "PAGE_SIZE": 200, "MAX_PAGES_PER_WINDOW": 25, "LOOKBACK_DAYS": 3, "OVERLAP_MINUTES": 15, "EXTRA_SEARCH_PARAMS": null},
+    {"RESOURCE_NAME": "Condition",   "LOAD_ORDER": 4, "IS_ACTIVE": true, "PAGE_SIZE": 200, "MAX_PAGES_PER_WINDOW": 25, "LOOKBACK_DAYS": 3, "OVERLAP_MINUTES": 15, "EXTRA_SEARCH_PARAMS": null}
+  ]
+}

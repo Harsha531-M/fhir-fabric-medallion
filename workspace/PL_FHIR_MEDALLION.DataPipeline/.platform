@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "PL_FHIR_MEDALLION"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "90bb9a6b-90b1-5d76-b241-2eb4c0334b25"
+  }
+}
